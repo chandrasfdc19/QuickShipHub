@@ -66,4 +66,66 @@ public with sharing class PackageHandler
             }
         }
     }
+
+    public static void countDeliveries(list<delivery_order__c> orders, map<id, delivery_order__c> oldOrderMap)
+    {
+        set<id> driverIds = new set<id>();
+
+        if(orders != null && !orders.isEmpty())
+        {
+            for(delivery_order__c orderCount : orders)
+            {
+                if(orderCount != null && orderCount.assigned_driver__c != null)
+                {
+                    driverIds.add(orderCount.assigned_driver__c);
+                }
+                if(orderCount != null && oldOrderMap != null && oldOrderMap.containsKey(orderCount.id))
+                {
+                    delivery_order__c oldOrder = oldOrderMap.get(orderCount.id);
+                    if(oldOrder != null && oldOrder.assigned_driver__c != null)
+                    {
+                        driverIds.add(oldOrder.assigned_driver__c);
+                    }
+                }
+            }
+        }
+        if(driverIds.isEmpty())
+        {
+            return;
+        }
+
+        map<id, integer> deliveryCountByDriverId = new map<id, integer>();
+
+        for(aggregateResult result : [select assigned_driver__c driverId, count(id) deliveryCount from delivery_order__c 
+                                        where assigned_driver__c in : driverIds and status__c not in ('Delivered', 'Cancelled') 
+                                        group by assigned_driver__c])
+        {
+            Id driver = (id) result.get('driverId');
+            deliveryCountByDriverId.put(driver, (integer) result.get('deliveryCount'));
+        }
+
+        if(!deliveryCountByDriverId.isEmpty())
+        {
+            list<driver__c> driversToUpdate = new list<driver__c>();
+            for(id driverListId : deliveryCountByDriverId.keySet())
+            {
+                driver__c driver = new driver__c(id = driverListId);
+                driver.Active_Deliveries_count__c = deliveryCountByDriverId.get(driverListId);
+                driversToUpdate.add(driver);
+            }
+
+            List<Database.SaveResult> results = Database.update(driversToUpdate, false);
+            for(Database.SaveResult result : results)
+            {
+                if(!result.isSuccess())
+                {
+                    for(Database.Error err : result.getErrors())
+                    {
+                        System.debug('Update driver error: ' + err.getMessage());
+                    }
+                }
+            }
+        }
+
+    }
 }
