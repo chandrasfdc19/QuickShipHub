@@ -2,7 +2,7 @@ trigger ActiveDeliveryCount on Delivery_Order__c (after insert, after update, af
 {
     if(trigger.isAfter)
     {
-        if(trigger.isInsert || trigger.isunDelete)
+        if(trigger.isInsert || trigger.isUndelete)
         {
             PackageHandler.countDeliveries(trigger.new, null);
         }
