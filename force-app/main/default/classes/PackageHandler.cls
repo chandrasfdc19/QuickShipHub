@@ -96,6 +96,11 @@ public with sharing class PackageHandler
 
         map<id, integer> deliveryCountByDriverId = new map<id, integer>();
 
+        for (Id driverId : driverIds) 
+            {
+                deliveryCountByDriverId.put(driverId, 0);
+            }
+
         for(aggregateResult result : [select assigned_driver__c driverId, count(id) deliveryCount from delivery_order__c 
                                         where assigned_driver__c in : driverIds and status__c not in ('Delivered', 'Cancelled') 
                                         group by assigned_driver__c])
@@ -104,10 +109,9 @@ public with sharing class PackageHandler
             deliveryCountByDriverId.put(driver, (integer) result.get('deliveryCount'));
         }
 
-        if(!deliveryCountByDriverId.isEmpty())
-        {
             list<driver__c> driversToUpdate = new list<driver__c>();
-            for(id driverListId : deliveryCountByDriverId.keySet())
+            
+            for(id driverListId : driverIds)
             {
                 driver__c driver = new driver__c(id = driverListId);
                 driver.Active_Deliveries_count__c = deliveryCountByDriverId.get(driverListId);
@@ -125,7 +129,7 @@ public with sharing class PackageHandler
                     }
                 }
             }
-        }
+        
 
     }
 }
