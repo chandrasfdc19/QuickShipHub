@@ -2,14 +2,18 @@ public with sharing class PackageHandler
 {
     public static void calculateWeightAndShipping(list<package__c> packageList, map<id, package__c> oldPackageMap)
     {
-        set<id> packageItemIds = new set<id>();
+        set<id> deliveryOrderIds = new set<id>();
         if(packageList != null && !packageList.isEmpty())
         {
             for(package__C pkg :packageList)
             {
-                if(pkg != null && pkg.delivery_order__c != null)
+                if (pkg == null) 
                 {
-                    packageItemIds.add(pkg.delivery_order__c);
+                    continue;
+                }
+                if(pkg.delivery_order__c != null) 
+                {
+                    deliveryOrderIds.add(pkg.delivery_order__c);
                 }
 
                 if(oldPackageMap != null && !oldPackageMap.isEmpty())
@@ -17,13 +21,13 @@ public with sharing class PackageHandler
                     package__c oldPkg = oldPackageMap.get(pkg.id);
                     if(oldPkg != null && oldPkg.delivery_order__c != null)
                     {
-                        packageItemIds.add(oldPkg.delivery_order__c);
+                        deliveryOrderIds.add(oldPkg.delivery_order__c);
                     }
                 }
 
             }
         }
-        if(packageItemIds.isEmpty())
+        if(deliveryOrderIds.isEmpty())
         {
             return;
         }
@@ -32,16 +36,21 @@ public with sharing class PackageHandler
         map<id, decimal> feesByOrderId = new map<id, decimal>();
 
         for(aggregateResult result : [select delivery_order__c orderId, sum(Weight_kg__c) totalWeight, sum(Shipping_Fees__c) totalFees 
-            from package__c where delivery_order__c in : packageItemIds group by delivery_order__c])
+            from package__c where delivery_order__c in : deliveryOrderIds group by delivery_order__c])
         {
             Id orderId = (id) result.get('orderId');
-            weightByOrderId.put(orderId, (decimal) result.get('totalWeight'));
-            feesByOrderId.put(orderId, (decimal) result.get('totalFees'));
+            Decimal totalWeight = (Decimal) result.get('totalWeight');
+            Decimal totalFees = (Decimal) result.get('totalFees');
+
+            weightByOrderId.put(orderId, totalWeight == null ? 0 : totalWeight);
+            feesByOrderId.put(orderId, totalFees == null ? 0 : totalFees);
+            
         }
 
         list<delivery_order__c> ordersToUpdate = new list<delivery_order__c>();
 
-        for(id orderId :packageItemIds)
+
+        for(id orderId :deliveryOrderIds)
         {
             delivery_order__c order = new delivery_order__c(id = orderId);
             order.Total_Weight_Kg__c = weightByOrderId.containsKey(orderId) ? weightByOrderId.get(orderId) : 0;
@@ -49,7 +58,24 @@ public with sharing class PackageHandler
             ordersToUpdate.add(order);
         }
 
-        update ordersToUpdate;
+        list<database.saveResult> results = database.update(ordersToUpdate, false);
+        for(database.saveResult result : results)
+        {
+            if(!result.isSuccess())
+            {
+                for(database.error err : result.getErrors())
+                {
+                    system.debug('Update order error: ' + err.getMessage());
+                    system.debug('Status code is: ' + err.getStatusCode());
+                    system.debug('Order Fields: ' + err.getFields());
+                }
+            }
+
+            system.debug('Update order success: ' + result.isSuccess());
+            system.debug('order id: ' + result.getId());
+        }
+
+        
 
     }
 
