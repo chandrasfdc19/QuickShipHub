@@ -75,12 +75,11 @@ public with sharing class PackageHandler
             system.debug('order id: ' + result.getId());
         }
 
-        
-
     }
 
     public static void interceptDeletion(list<delivery_order__c> orders)
     {
+
         if(orders !=null && !orders.isEmpty())
         {
             for(delivery_order__c order : orders)
@@ -158,4 +157,4 @@ public with sharing class PackageHandler
         
 
     }
-}
+}  
